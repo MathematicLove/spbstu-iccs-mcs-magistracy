@@ -289,11 +289,13 @@
 \end{gather*}
 Берем интервалы гистограммы (\(h = 0.1\)) и объединяем соседние так, чтобы интервалов было не более 6
 и в каждом были не меньше 5 как ожидаемые частоты \(np_i\), так и наблюдаемые \(\nu_i\); крайние интервалы
-продолжаем до \(\pm\infty\), чтобы \(\sum p_i = 1\). Получилось \(r = 5\) интервалов. Вероятности при \(H_0\) и статистика:
+продолжаем до \(\pm\infty\), чтобы \(\sum p_i = 1\). Получилось \(k = 5\) интервалов. Вероятности при \(H_0\) и статистика:
 \begin{gather*}
   p_i = \Phi\left(\frac{u_i - a_0}{\sigma_0}\right) - \Phi\left(\frac{l_i - a_0}{\sigma_0}\right),\\
-  X^2 = \sum_{i=1}^{r}\frac{(\nu_i - np_i)^2}{np_i} \xrightarrow[H_0]{d} \chi^2_{r - 1}\quad(\text{теорема Пирсона}).
+  X^2 = \sum_{i=1}^{k}\frac{(\nu_i - np_i)^2}{np_i} \xrightarrow[H_0]{d} \chi^2_{k - 1 - m}\quad(\text{теорема Пирсона}),
 \end{gather*}
+где \(k\) - число интервалов, \(m\) - число оцениваемых параметров. Здесь параметры \(a_0, \sigma_0\) заданы,
+поэтому \(m = 0\) и \(df = k - 1 - m = 5 - 1 - 0 = 4\).
 
 \begin{table}[H]
   \caption{Критерий \(\chi^2\) для простой гипотезы}
@@ -317,7 +319,7 @@
   \end{tabularx}
 \end{table}
 
-Критерий (\(r - 1 = 4\) степени свободы, граница 9.4877 - квантиль уровня 0.95 распределения \(\chi^2_4\)):
+Критерий (\(df = 4\), граница 9.4877 - квантиль уровня 0.95 распределения \(\chi^2_4\)):
 \begin{gather*}
   \varphi(X) =
   \begin{cases}
@@ -336,21 +338,21 @@
   H_0:\ X \sim \mathcal{N}(a, \sigma^2)\ \text{при некоторых}\ a \in \mathbb{R},\ \sigma > 0;\qquad
   H_1:\ \text{распределение } X \text{ не нормальное}.
 \end{displaymath}
-Группировка та же (\(r = 5\), \(l_i = u_{i-1}\)), но вероятности зависят от неизвестного \(\theta = (a, \sigma)\):
+Группировка та же (\(k = 5\), \(l_i = u_{i-1}\)), но вероятности зависят от неизвестного \(\theta = (a, \sigma)\):
 \begin{gather*}
-  p_i(\theta) = \Phi(z_i) - \Phi(z_{i-1}),\qquad z_i = \frac{u_i - a}{\sigma}\quad(z_0 = -\infty,\ z_r = +\infty),\\
-  X^2(\theta) = \sum_{i=1}^{r}\frac{\left(\nu_i - np_i(\theta)\right)^2}{np_i(\theta)}
-  = \sum_{i=1}^{r}\frac{\nu_i^2}{np_i(\theta)} - n.
+  p_i(\theta) = \Phi(z_i) - \Phi(z_{i-1}),\qquad z_i = \frac{u_i - a}{\sigma}\quad(z_0 = -\infty,\ z_k = +\infty),\\
+  X^2(\theta) = \sum_{i=1}^{k}\frac{\left(\nu_i - np_i(\theta)\right)^2}{np_i(\theta)}
+  = \sum_{i=1}^{k}\frac{\nu_i^2}{np_i(\theta)} - n.
 \end{gather*}
 Так как подставлять в \(X^2(\theta)\) оценки \(\bar{X}, s^2\) по негруппированной выборке нельзя
-(тогда предельное распределение статистики уже не \(\chi^2_{r - 3}\), а лежит между \(\chi^2_{r - 3}\) и
-\(\chi^2_{r - 1}\), и уровень критерия завышается), параметр оцениваем по сгруппированным данным.
+(тогда предельное распределение статистики уже не \(\chi^2_{k - 1 - m}\), а лежит между \(\chi^2_{k - 1 - m}\) и
+\(\chi^2_{k - 1}\), и уровень критерия завышается), параметр оцениваем по сгруппированным данным.
 
 \textbf{Минимизируем хи-квадрат:}
 \begin{gather*}
   \hat{X}^2 = \min_\theta X^2(\theta),\qquad
   \frac{\partial X^2(\theta)}{\partial\theta_j}
-  = -\sum_{i=1}^{r}\frac{\nu_i^2}{np_i^2(\theta)}\frac{\partial p_i(\theta)}{\partial\theta_j} = 0,\quad j = 1, 2,\\
+  = -\sum_{i=1}^{k}\frac{\nu_i^2}{np_i^2(\theta)}\frac{\partial p_i(\theta)}{\partial\theta_j} = 0,\quad j = 1, 2,\\
   \frac{\partial p_i}{\partial a} = -\frac{\Phi'(z_i) - \Phi'(z_{i-1})}{\sigma},\qquad
   \frac{\partial p_i}{\partial\sigma} = -\frac{z_i\Phi'(z_i) - z_{i-1}\Phi'(z_{i-1})}{\sigma},\qquad
   \Phi'(z) = \frac{1}{\sqrt{2\pi}}e^{-z^2/2}.
@@ -368,8 +370,8 @@
 \begin{displaymath}
   a^* = 4.00000,\qquad \sigma^* = 0.29916\ \ (\sigma^{*2} = 0.089496),\qquad \hat{X}^2 = X^2(a^*, \sigma^*) = 0.1242.
 \end{displaymath}
-По теореме Фишера при \(H_0\) \(\hat{X}^2 \xrightarrow{d} \chi^2_{r - 1 - k}\), где \(k = 2\) - число оцениваемых
-параметров, т.е. \(df = 5 - 1 - 2 = 2\).
+По теореме Фишера при \(H_0\) \(\hat{X}^2 \xrightarrow{d} \chi^2_{k - 1 - m}\), где \(m = 2\) - число оцениваемых
+параметров, т.е. \(df = k - 1 - m = 5 - 1 - 2 = 2\).
 
 \begin{table}[H]
   \caption{Критерий \(\chi^2\) для сложной гипотезы при \(\theta^* = (4.00000,\ 0.29916)\)}
@@ -406,7 +408,7 @@
 \end{gather*}
 Для контроля тем же способом найдена ОМП по сгруппированным данным:
 \begin{gather*}
-  \tilde{\theta} = \arg\max_\theta\sum_{i=1}^{r}\nu_i\ln p_i(\theta):\qquad
+  \tilde{\theta} = \arg\max_\theta\sum_{i=1}^{k}\nu_i\ln p_i(\theta):\qquad
   \tilde{a} = 4.00000,\quad \tilde{\sigma} = 0.29940,\\
   \tilde{X}^2 = X^2(\tilde{\theta}) = 0.1242,\qquad p\text{-value} = \Prob\left(\chi^2_2 > 0.1242\right) = 0.9398,
 \end{gather*}
