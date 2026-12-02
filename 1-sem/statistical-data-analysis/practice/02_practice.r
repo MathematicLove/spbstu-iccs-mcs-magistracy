@@ -2,6 +2,8 @@
 
 ### Если есть ошибки - сделайте pull request !!!!
 
+###################################################### Первая часть
+
 # Генерируем данные: 
 sig <- 5
 b1 <- 10
@@ -291,3 +293,160 @@ SELECT.INF <- data.frame(Mod=mod[c(3, 1, 2)], AIC=aic, BIC=bic)
 SELECT.INF
 
 # Выбираем то - что меньше по критериям
+
+
+###################################################### Вторая часть
+n < 100
+al <- 0.05
+l1 <- 2
+s1 <- 1
+l2 <- 4
+s2 <- 1 
+s3 <- 0.1
+sig <- 1
+mu <- 10
+
+a1 <- rnorm(l1 - 1, 0, s1)
+a2 <- rnorm(l2 - 1, 0, s2)
+a12 <- matrix(rnorm((l1 - 1) * (l2 - 1), 0, s3), nrow=(l1 - 1), ncol=(l2 - 1))
+a1 <- c(0, a1) # main effect A
+a2 <- c(0, a2)
+a12 <- cbind(as.matrix(array(0, dim=(l1 - 1))), a12)
+a12 <- rbind(t(as.matrix(array(0, dim=l2))), a12)
+
+# 
+z1 <- sample(c(1:l1), n, replace=TRUE)
+z2 <- sample(c(1:l2), n, replace=TRUE)
+Y <- mu + a1[z1] + a2[z2] + rnorm(n, 0, sig)
+
+for (i in 1:n) {
+    Y[i] <- Y[i] + a12[z1[i], z2[i]]
+}
+
+dat <- data.frame(Y=Y, z1=z1, z2=z2)
+q <- lm(Y~z2, data=dat)
+
+# Обязательно переводим в факторы
+dat$z1.f <- as.factor(dat$z1)
+dat$z2.f <- as.factor(dat$z2)
+qa <- lm(Y~z2.f, data=dat)
+plot(dat$z2, dat$Y, main="AOV vs. Regression", ylab="z2")
+
+qc <- q$coefficients
+x1 <- c(min(dat$z2), max(dat$z2))
+y1 <- qc[1] + qc[2] * x1
+points(x1, y1, "l", col="red", lwd=2)
+
+qac <- coefficients(qa)
+x2 <- sort(unique(dat$z2))
+y2 <- qac[1] + c(0, qac[2:4])
+points(x2, y2, "l", col="blue", lwd=2)
+points(x2, y2, col="blue", pch=19, cex=1.5)
+
+# гипотеза монотонности eta_1 < eta_2 < ... < eta_4 (если возрастает, если убывает то знаки меняются)
+qa.i <- confint(qa)
+
+# eta_1 > eta_2 > ... > eta_4
+
+# eta_2 - eta < 0 | alpha_2 < 0
+# eta_3 - eta_2 < 0 | alpha_3 - alpha_2 < 0
+# eta_4 - eta_3 < 0 | alpha_4 - alpha_3 < 0
+
+# C^T (mu, alpha_2, alpha_3, alpha_4)
+# C^T = (0100, 0-110, 00-11) => (000, 1-10, 01-1, 001)
+
+C <- matrix(c(0, 1, 0, 0, 0, -1, 1, 0, 0, 0, -1, 1), nrow=4, ncol=3)
+qac.m <- as.matrix(qac)
+psihat <- t(C) %*% qac.m
+# убывание никак не получим
+# print(psihat)
+
+qa.s <- summary(qa)
+# Матрица ковариации
+V <- t(C) %*%( qa.s$cov.unscaled*qa.s$sigma^2) %*% C
+# По бонферрони нужны только диаганальные элементы
+# Берем левосторонные (в завис. от того убывает или возростает)
+mse <- sqrt(diag(V))
+xal <- qt(al/6, 96, lower.tail=FALSE)
+lw <- array(-Inf, dim=3)
+up <- psihat + xal * mse
+
+CI.tab <- data.frame(Contrast=paste0("psi", c(1:3)), Lower=lw, Upper=up)
+# Не подвердилась (как и ожидали)
+
+## 2-ух факторнный анализ
+qa2 <- lm(Y~z1.f*z2.f, data=dat)
+cf <- qa2$coefficients
+int <- cf[1]
+a1hat <- c(0, cf[2])
+a2hat <- c(0, cf[3:5])
+
+# должна быть матрица
+# a12 <- matrix(0, nrow=2, ncol=2)
+a12hat <- matrix(0, nrow=2, ncol=4)
+a12hat[2, 2:4] <- cf[6:8]
+etahat <- matrix(nrow=2, ncol=4)
+for (i in 1:2) {
+    for (j in 1:4) {
+        etahat[i, j] <- int + a1hat[i] + a2hat[j] + a12hat[i, j]
+    }
+}
+# Это среднии
+print(etahat)
+
+# z2 - откладываем по оси Ox; Y - по Oy; z1 - цвет
+ylm <- c(min(etahat), max(etahat))
+x3 <- c(1:4)
+y3 <- etahat[1,]
+# Визуально если не пересикаются то аддитивная (A+B) но это визуально!
+plot(x3, y3, "l", lwd=2, col="red", ylim=ylm)
+points(x3, y3, col="red", pch=19, cex=3)
+y3 <- etahat[2,]
+points(x3, y3, "l", col="blue", lwd=3, ylim=ylm) 
+points(x3, y3, col="blue", pch=19, cex=3)
+legend("topleft", legend=c("z1=1", "z1=2"), col=c("red", "blue"), lwd=4, cex=1)
+
+##### Остатки
+res <- qa2$residuals
+x4 <- -3 + c(0:1000) / 1000 * 6
+y4 <- dnorm(x4, 0, sqrt(s2))
+hist(res, probability=TRUE, breaks=6, ylim=c(0, max(y4)))
+qa2.s <- summary(qa2)
+s2 <- qa2.s$sigma^2
+# строим нормальное
+points(x4, y4, "l", col="red", lwd=2)
+
+####### ANOVA
+# всего 5 моделей:
+qa2 <- lm(Y~z1.f*z2.f, data=dat)
+qa2.a <- lm(Y~z1.f+z2.f, data=dat)
+qa2.1 <- lm(Y~z1.f, data=dat)
+qa2.2 <- lm(Y~z2.f, data=dat)
+qa2.n <- lm(Y~1, data=dat)
+
+h.a <- anova(qa2.a, qa2)
+h.2 <- anova(qa2.1, qa2)
+h.1 <- anova(qa2.2, qa2)
+h.n <- anova(qa2.n, qa2)
+
+#  НЕ ЗАБЫВАЕМ В ОТЧЕТЕ ЯВНО УКАЗЫВАТЬ ГИПОТЕЗУ
+mod <- c("Additive", "No effect z1", "No effect z2", "No effects", "Saturated")
+H0 <- c("alpha12=0", "alpha12=alpha1=0", "alpha12=alpha=2=0", "alpha12=alpha1=alpha2=0", NA)
+# h1 - отсутствие влияния фактора 1 
+DF <- c(h.a$Df[2], h.1$Df[2], h.2$Df[2], h.n$Df[2], h.a$Res.Df[2])
+SS <- c(h.a$"Sum of Sq"[2], h.1$"Sum of Sq"[2], h.2$"Sum of Sq"[2], h.n$"Sum of Sq"[2], h.a$RSS[2])
+SSM <- SS/DF
+FST <- c(h.a$"F"[2], h.1$"F"[2], h.2$"F"[2], h.n$"F"[2], NA)
+XAL <- c(qf(al, DF[1], DF[5], lower.tail=F), qf(al, DF[2], DF[5], lower.tail=F), qf(al, DF[3], DF[5], lower.tail=F), qf(al, DF[4], DF[5], lower.tail=F), NA)
+PV <- c(h.a$"Pr(>F)"[2], h.1$"Pr(>F)"[2], h.2$"Pr(>F)"[2], h.n$"Pr(>F)"[2], NA)
+TST.TAB <- data.frame(Mod=mod, H0=H0, DF=DF, SS=SS, SSM=SSM, FST=FST, XAL=XAL, PV=PV)
+# Итоговая таблица. Смотрим по ней 
+print(TST.TAB)
+
+####### AIC, BIC  (InfCr)
+aic <- AIC(qa2, qa2.a, qa2.1, qa2.2, qa2.n)$AIC
+bic <- BIC(qa2, qa2.a, qa2.1, qa2.2, qa2.n)$BIC
+SELECT.INF <- data.frame(Mod=mod[c(5, c(1:4))], AIC=aic, BIC=bic)
+SELECT.INF[SELECT.INF$AIC==min(SELECT.INF$AIC)|SELECT.INF$BIC==min(SELECT.INF$BIC),]
+
+### Гипотеза об отстутсвии взаимодействия приняты.
