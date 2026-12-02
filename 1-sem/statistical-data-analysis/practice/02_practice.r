@@ -1,5 +1,7 @@
 ### ИДЗ 3
 
+### Если есть ошибки - сделайте pull request !!!!
+
 # Генерируем данные: 
 sig <- 5
 b1 <- 10
@@ -200,6 +202,25 @@ upd <- as.vector(bhat)[2:3] + d
 
 # Сам дов. интервал (такой же как в qs.i)
 t.int <- data.frame(par=c("scale", "square"), lw=lwb, up=upd)
+v <- diag(V)
+tal <- qt(1 - al/4, n - 3)
+d <- tal * sqrt(v)
+# приращение
+d <- d[-1]
+wb <- as.vector(bhat)[2:3] - d 
+# верхняя
+upd <- as.vector(bhat)[2:3] + d 
+t2int <- data.frame(lwj.B=lwb, upj.B=upd)
+t.int <- cbind(t.int, t2int)
+lwb <- as.vector(bhat)[2:3] - d 
+upd <- as.vector(bhat)[2:3] + d
+t3int <- data.frame(lwj.S=lwb, upj.S=upd)
+t.int <- cbind(t.int, t3int)
+
+# continue (after commit "added tasks")
+# Метод Шеффе (((hat{psi} - psi)^T*B(...) / 2) / ...)  
+xal <- qf(1-al, 2, n-3)
+d <- sqrt(xal) * sqrt(v)
 
 # По Бонферрони дов. интервал:
 ##########################################################################################################################################
@@ -222,4 +243,51 @@ xal <- qf(1 - al, 2, n - 3)
 # Нормированная B_psi
 Bpsi1n <- Bpsi1 / 2 / xal / s2
 
-# To be continue...
+# 5) ANOVA (йоу йоу anova)
+qs <- lm(Y~I(X) + I(X^2), data=dat)
+ql <- lm(Y~X, data=dat)
+qn <- lm(Y~1, data=dat)
+
+# H0: beta3 = 0 (линейность)
+# anova(qs) # <- это не то что нам надо ! т.к это последовательная проверка. А у нас правило - что все проверки в общих предположениях
+# гипотетическая модель
+a1 <- anova(ql, qs)
+# H0: beta3 = 0, beta2 = 0
+a2 <- anova(qn, qs)
+
+#### 
+mod <- c("Linear", "No effect", "Polynom")
+H0 <- c("beta3=0", "beta3=beta2=0", NA)
+# a1.res = a2.res  так как обра связаны с альтернативой 
+DF <- c(a1$Df[2], a2$Df[2], a1$Res.Df[2])
+SS <- c(a1$"Sum of Sq"[2], a2$"Sum of Sq"[2], a1$RSS[2])
+SSM <- SS/DF
+
+##### ТАК ДОЛЖНА ВЫГЛЯДИТЬ ТАБЛИЦА АНОВА !!!!
+# -----------------------------------------------------
+# модель / H0 / DF / SS / \hat{SS} / F / Xal / P-value 
+
+FST <- c(a1$"F"[2], a2$"F"[2], NA)
+# Fisher-Snedecor
+XAL <- c(qf(al, DF[1], DF[3], lower.tail=F), qf(al, DF[2], DF[3], lower.tail=F), NA)
+PVal <- c(a1$"Pr(>F)"[2], a2$"Pr(>F)"[2], NA)
+# Итоговая таблица
+TST.TAB <- data.frame(Mod=mod, H0=H0, DF=DF, SS=SS, SSM=SSM, FST=FST, XAL=XAL, PVal=PVal)
+print(TST.TAB)
+
+# Что б убедиться (необзятально)
+FST <- SSM[1:2] / SSM[3]
+FST2 <- t(psihat) %*% Bpsi1 %*% psihat / 2 / s2
+print(FST2)
+
+##### 6) INfCriteria 
+# Акайке акайкевич
+aic <- AIC(qs, ql, qn)$AIC
+# Байесовский
+bic <- BIC(qs, ql, qn)$BIC
+
+# Строим таблицу
+SELECT.INF <- data.frame(Mod=mod[c(3, 1, 2)], AIC=aic, BIC=bic)
+SELECT.INF
+
+# Выбираем то - что меньше по критериям
